@@ -1,0 +1,708 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#070b11">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="JEE Tracker">
+<link rel="manifest" href="manifest.webmanifest">
+<title>JEE Study Command Centre</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.5/babel.min.js"></script>
+<style>
+  html, body { margin:0; padding:0; background:#070b11; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel" data-presets="react">
+const { useState } = React;
+
+const SUBJECTS = {
+  math: {
+    label: "Mathematics", short: "MATH", icon: "∑", color: "#3b82f6", dim: "#1d4ed8", glow: "#3b82f620",
+    sections: {
+      "Algebra-1": ["Sequence and Series","Quadratic Equation","Complex Numbers","Permutation and Combination","Binomial Theorem"],
+      "Algebra-2": ["Matrices and Determinants","Vectors","3D Geometry","Probability","Statistics"],
+      "Differential Calculus": ["Functions","ITF","LCD","MOD","AOD"],
+      "Integral Calculus": ["Indefinite Integration","Definite Integration","Area","Differential Equation"],
+      "Coordinate Geometry": ["Straight Lines","Circles","Parabola","Ellipse","Hyperbola"],
+      "Trigonometry": ["Trigo Identities","Trigo Equations","SOT"],
+    }
+  },
+  physics: {
+    label: "Physics", short: "PHY", icon: "⚛", color: "#f59e0b", dim: "#b45309", glow: "#f59e0b20",
+    sections: {
+      "Tools": ["Vectors","Error Analysis","Unit and Dimensions","Instruments and Experiments"],
+      "Mechanics": ["Kinematics","NLM","Circular Motion","Work Power Energy","COM and Collision","Rotational Motion","Gravitation","Fluids","Mechanical Properties","SHM"],
+      "Waves": ["Wave on the String","Sound Wave"],
+      "Thermal Physics": ["Thermodynamics","Specific Heat Capacity","KTG","Heat Transfer","Thermal Properties","Heat and Temperature"],
+      "Electromagnetism": ["Electrostatics","Current Electricity","Capacitance","Magnetic Field","Magnetic Effects of Current","Permanent Magnets","Magnetic Properties of Matter","Electromagnetic Induction (EMI)","Alternating Current (AC)","EM Waves"],
+      "Optics": ["Geometrical Optics (Mirrors & Lens)","Prism","Optical Instruments","Wave Optics"],
+      "Modern Physics": ["Photoelectric Effect & Matter Wave","Radiation Pressure","X-Rays","Bohr's Atomic Model","The Nucleus","Semiconductors"],
+    }
+  },
+  organic: {
+    label: "Organic Chem", short: "ORG", icon: "⬡", color: "#10b981", dim: "#047857", glow: "#10b98120",
+    sections: {
+      "Organic Chemistry": ["IUPAC Nomenclature","Isomerism","GOC","Rxn Mechanism (Alkyl & Aryl Halide)","OMC (Organometallic Compounds)","Aliphatic Hydrocarbons","Aromatic Hydrocarbons","Oxidation - Reduction","Alcohol Phenol Ether","Aldehyde and Ketones","Carboxylic Acid","Nitrogen Containing Compounds","Practical Organic Chemistry"],
+      "Interesting Organic": ["Environmental Chemistry","Chemistry in Everyday Life","Biomolecules","Polymers"],
+    }
+  },
+  inorganic: {
+    label: "Inorganic Chem", short: "INORG", icon: "⊕", color: "#f43f5e", dim: "#be123c", glow: "#f43f5e20",
+    sections: {
+      "Important Chapters": ["Periodic Table","Chemical Bonding","Coordination Compounds","Qualitative Analysis"],
+      "Hydrogen and s-Block": ["Hydrogen","s-Block"],
+      "p-Block": ["Boron Family (Gp 13)","Carbon Family (Gp 14)","Nitrogen Family (Gp 15)","Oxygen Family (Gp 16)","Halogens (Gp 17)","Noble Gases (Gp 18)"],
+      "d & f Block": ["Metallurgy","d-Block","f-Block"],
+    }
+  },
+  physical: {
+    label: "Physical Chem", short: "PHYS-C", icon: "⚗", color: "#a855f7", dim: "#7e22ce", glow: "#a855f720",
+    sections: {
+      "Physical Chemistry": ["Mole Concept","Redox (I & II)","Gas State","Atomic Structure","Thermodynamics","Thermochemistry","Chemical Equilibrium","Ionic Equilibrium","Chemical Kinetics","Surface Chemistry","Solid State","Liquid Solutions & Colligative Properties","Electrochemistry"],
+    }
+  },
+};
+
+const PRE_DONE = {};
+
+const STATUS_CYCLE = ["not_started","in_progress","completed","needs_revision"];
+const STATUS_META = {
+  not_started:   { label: "—",  tip: "Not Started",    color: "#475569", bg: "#1e293b" },
+  in_progress:   { label: "▶",  tip: "In Progress",    color: "#f59e0b", bg: "#451a0366" },
+  completed:     { label: "✓",  tip: "Completed",      color: "#10b981", bg: "#02281a66" },
+  needs_revision:{ label: "!",  tip: "Needs Revision", color: "#f43f5e", bg: "#3b000d66" },
+};
+
+const MODULE_PARTS = [
+  { key: "ex1", label: "Exercise 1" },
+  { key: "ex2", label: "Exercise 2" },
+  { key: "ex3", label: "Exercise 3" },
+  { key: "ex4", label: "Exercise 4" },
+  { key: "pyq", label: "PYQs" },
+];
+const INTEXT_COUNT = 5;
+
+function initProgress() {
+  const p = {};
+  Object.entries(SUBJECTS).forEach(([sk, sub]) => {
+    p[sk] = {};
+    Object.values(sub.sections).flat().forEach(t => {
+      p[sk][t] = PRE_DONE[sk]?.includes(t) ? "completed" : "not_started";
+    });
+  });
+  return p;
+}
+
+function initModules() {
+  const m = {};
+  Object.entries(SUBJECTS).forEach(([sk, sub]) => {
+    m[sk] = {};
+    Object.values(sub.sections).flat().forEach(t => {
+      m[sk][t] = {
+        intext: Array(INTEXT_COUNT).fill(false),
+        ex1: false, ex2: false, ex3: false, ex4: false, pyq: false,
+      };
+    });
+  });
+  return m;
+}
+
+function moduleUnits(mod) {
+  const intextFrac = mod.intext.filter(Boolean).length / INTEXT_COUNT;
+  const exDone = MODULE_PARTS.filter(p => mod[p.key]).length;
+  return { done: intextFrac + exDone, total: 1 + MODULE_PARTS.length };
+}
+
+function SubjectRing({ pct, color, size = 72 }) {
+  const r = (size - 14) / 2;
+  const circ = 2 * Math.PI * r;
+  const offset = circ - (pct / 100) * circ;
+  return (
+    <svg width={size} height={size} style={{ transform: "rotate(-90deg)", flexShrink: 0 }}>
+      <circle cx={size/2} cy={size/2} r={r} fill="none" stroke="#1e293b" strokeWidth={7} />
+      <circle cx={size/2} cy={size/2} r={r} fill="none" stroke={color} strokeWidth={7}
+        strokeLinecap="round" strokeDasharray={circ} strokeDashoffset={offset}
+        style={{ transition: "stroke-dashoffset 0.8s ease" }} />
+      <text x={size/2} y={size/2} textAnchor="middle" dominantBaseline="central"
+        style={{ fill: color, fontSize: size * 0.22, fontWeight: 800, fontFamily: "'Outfit', sans-serif",
+          transform: `rotate(90deg)`, transformOrigin: `${size/2}px ${size/2}px` }}>
+        {pct}%
+      </text>
+    </svg>
+  );
+}
+
+function JEETracker() {
+  const [progress, setProgress] = useState(() => { try { return JSON.parse(localStorage.getItem("jee_progress")) || initProgress(); } catch(e) { return initProgress(); } });
+  const [modules, setModules] = useState(() => { try { return JSON.parse(localStorage.getItem("jee_modules")) || initModules(); } catch(e) { return initModules(); } });
+  const [mocks, setMocks] = useState(() => { try { return JSON.parse(localStorage.getItem("jee_mocks")) || []; } catch(e) { return []; } });
+  const [tab, setTab] = useState("dashboard");
+  const [activeSub, setActiveSub] = useState("math");
+  const [moduleSub, setModuleSub] = useState("math");
+  const [collapsed, setCollapsed] = useState({});
+  const [moduleCollapsed, setModuleCollapsed] = useState({});
+  const [expandedTopics, setExpandedTopics] = useState({});
+  const [addingMock, setAddingMock] = useState(false);
+  const [mockForm, setMockForm] = useState({ date: "", math: "", physics: "", chem: "", total: "", note: "" });
+  React.useEffect(() => {
+    localStorage.setItem("jee_progress", JSON.stringify(progress));
+  }, [progress]);
+  React.useEffect(() => {
+    localStorage.setItem("jee_modules", JSON.stringify(modules));
+  }, [modules]);
+  React.useEffect(() => {
+    localStorage.setItem("jee_mocks", JSON.stringify(mocks));
+  }, [mocks]);
+
+
+  function cycleStatus(sk, topic) {
+    setProgress(p => {
+      const cur = p[sk][topic];
+      const next = STATUS_CYCLE[(STATUS_CYCLE.indexOf(cur) + 1) % STATUS_CYCLE.length];
+      return { ...p, [sk]: { ...p[sk], [topic]: next } };
+    });
+  }
+
+  function toggleIntext(sk, topic, idx) {
+    setModules(m => {
+      const cur = m[sk][topic];
+      const nextIntext = cur.intext.map((v, i) => i === idx ? !v : v);
+      return { ...m, [sk]: { ...m[sk], [topic]: { ...cur, intext: nextIntext } } };
+    });
+  }
+
+  function toggleModulePart(sk, topic, key) {
+    setModules(m => {
+      const cur = m[sk][topic];
+      return { ...m, [sk]: { ...m[sk], [topic]: { ...cur, [key]: !cur[key] } } };
+    });
+  }
+
+  function toggleExpanded(sk, topic) {
+    const key = `${sk}__${topic}`;
+    setExpandedTopics(p => ({ ...p, [key]: !p[key] }));
+  }
+
+  function getStats(sk) {
+    const topics = Object.values(progress[sk]);
+    const total = topics.length;
+    const done = topics.filter(s => s === "completed").length;
+    const wip = topics.filter(s => s === "in_progress").length;
+    const rev = topics.filter(s => s === "needs_revision").length;
+    return { total, done, wip, rev, pct: total ? Math.round(done / total * 100) : 0 };
+  }
+
+  function getOverall() {
+    const all = Object.keys(SUBJECTS).map(getStats);
+    const total = all.reduce((a, s) => a + s.total, 0);
+    const done = all.reduce((a, s) => a + s.done, 0);
+    const wip = all.reduce((a, s) => a + s.wip, 0);
+    return { total, done, wip, pct: Math.round(done / total * 100) };
+  }
+
+  function getModuleStats(sk) {
+    const topics = Object.values(SUBJECTS[sk].sections).flat();
+    let done = 0, total = 0;
+    topics.forEach(t => {
+      const u = moduleUnits(modules[sk][t]);
+      done += u.done; total += u.total;
+    });
+    return { pct: total ? Math.round(done / total * 100) : 0, topicsCount: topics.length };
+  }
+
+  function addMock() {
+    if (!mockForm.total) return;
+    setMocks(p => [...p, { ...mockForm, id: Date.now() }]);
+    setMockForm({ date: "", math: "", physics: "", chem: "", total: "", note: "" });
+    setAddingMock(false);
+  }
+
+  const ov = getOverall();
+  const avgScore = mocks.length ? Math.round(mocks.reduce((a, m) => a + +m.total, 0) / mocks.length) : null;
+  const bestScore = mocks.length ? Math.max(...mocks.map(m => +m.total)) : null;
+
+  const inputStyle = { width: "100%", background: "#0d1117", border: "1px solid #30363d", borderRadius: 8, padding: "9px 12px", color: "#e6edf3", fontSize: 13, fontFamily: "'DM Sans', sans-serif" };
+
+  return (
+    <div style={{ fontFamily: "'DM Sans', sans-serif", background: "#070b11", minHeight: "100vh", color: "#e6edf3" }}>
+      <style>{`
+        @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@600;700;800&family=DM+Sans:wght@300;400;500;600&display=swap');
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        ::-webkit-scrollbar { width: 4px; } ::-webkit-scrollbar-track { background: #070b11; } ::-webkit-scrollbar-thumb { background: #30363d; border-radius: 2px; }
+        .hover-lift { transition: transform 0.15s, box-shadow 0.15s; }
+        .hover-lift:hover { transform: translateY(-2px); box-shadow: 0 8px 24px #0008; }
+        .topic-row:hover { background: #161b22 !important; }
+        .status-chip { cursor: pointer; transition: transform 0.1s, opacity 0.1s; user-select: none; }
+        .status-chip:hover { transform: scale(1.15); opacity: 0.9; }
+        .tab-item { transition: all 0.15s; cursor: pointer; }
+        .tab-item:hover { color: #e6edf3 !important; }
+        .sub-pill { transition: all 0.15s; cursor: pointer; }
+        .sub-pill:hover { filter: brightness(1.15); }
+        button { cursor: pointer; border: none; font-family: 'DM Sans', sans-serif; transition: filter 0.15s; }
+        button:hover { filter: brightness(1.12); }
+        .mock-bar { transition: width 0.8s ease; }
+        .module-toggle { cursor: pointer; transition: transform 0.1s, background 0.12s; user-select: none; }
+        .module-toggle:hover { transform: scale(1.03); }
+        .expand-arrow { transition: transform 0.15s; cursor: pointer; user-select: none; }
+        .intext-dot { cursor: pointer; transition: transform 0.1s, background 0.12s, border-color 0.12s; user-select: none; }
+        .intext-dot:hover { transform: scale(1.15); }
+        .module-card { transition: border-color 0.15s, background 0.15s; }
+      `}</style>
+
+      {/* ── TOP BAR ── */}
+      <header style={{ background: "#0d1117", borderBottom: "1px solid #21262d", padding: "0 20px" }}>
+        <div style={{ maxWidth: 920, margin: "0 auto" }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", paddingTop: 18, paddingBottom: 14, flexWrap: "wrap", gap: 12 }}>
+            <div>
+              <div style={{ fontSize: 10, letterSpacing: 4, color: "#6e7681", fontWeight: 600, textTransform: "uppercase", marginBottom: 3 }}>JEE Mains Tracker</div>
+              <div style={{ fontFamily: "'Outfit', sans-serif", fontSize: 26, fontWeight: 800, letterSpacing: -0.5, background: "linear-gradient(90deg,#60a5fa,#a78bfa)", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent" }}>
+                Study Command Centre
+              </div>
+            </div>
+            <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+              {[
+                { val: `${ov.pct}%`, sub: "Syllabus Done", accent: "#60a5fa" },
+                { val: `${ov.done}/${ov.total}`, sub: "Topics", accent: "#10b981" },
+                ...(avgScore ? [{ val: avgScore, sub: "Avg Score", accent: "#f59e0b" }] : []),
+              ].map(s => (
+                <div key={s.sub} style={{ background: "#161b22", border: "1px solid #30363d", borderRadius: 12, padding: "8px 16px", textAlign: "center" }}>
+                  <div style={{ fontFamily: "'Outfit', sans-serif", fontSize: 22, fontWeight: 800, color: s.accent }}>{s.val}</div>
+                  <div style={{ fontSize: 10, color: "#6e7681", marginTop: 1 }}>{s.sub}</div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Tabs */}
+          <div style={{ display: "flex", gap: 2, borderBottom: "none", marginBottom: -1, flexWrap: "wrap" }}>
+            {[["dashboard","Dashboard"],["topics","Topics"],["modules","Modules"],["mocks","Mock Tests"]].map(([id, label]) => (
+              <div key={id} className="tab-item" onClick={() => setTab(id)}
+                style={{ padding: "9px 18px", fontSize: 13, fontWeight: 600, color: tab === id ? "#60a5fa" : "#6e7681",
+                  borderBottom: `2px solid ${tab === id ? "#60a5fa" : "transparent"}`, userSelect: "none" }}>
+                {label}
+              </div>
+            ))}
+          </div>
+        </div>
+      </header>
+
+      <main style={{ maxWidth: 920, margin: "0 auto", padding: "24px 16px 48px" }}>
+
+        {/* ══════════════ DASHBOARD ══════════════ */}
+        {tab === "dashboard" && <>
+
+          {/* Overall bar */}
+          <div style={{ background: "#0d1117", border: "1px solid #21262d", borderRadius: 16, padding: "20px 24px", marginBottom: 20 }}>
+            <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 8 }}>
+              <span style={{ fontWeight: 600, fontSize: 14 }}>Overall Progress</span>
+              <span style={{ fontFamily: "'Outfit', sans-serif", fontWeight: 700, color: "#60a5fa" }}>{ov.pct}%</span>
+            </div>
+            <div style={{ background: "#21262d", borderRadius: 99, height: 8, overflow: "hidden" }}>
+              <div style={{ height: "100%", borderRadius: 99, background: "linear-gradient(90deg,#3b82f6,#8b5cf6,#10b981)", width: `${ov.pct}%`, transition: "width 1s ease" }} />
+            </div>
+            <div style={{ display: "flex", gap: 20, marginTop: 12, flexWrap: "wrap" }}>
+              {[["Completed", ov.done,"#10b981"],["In Progress", ov.wip,"#f59e0b"],["Remaining", ov.total-ov.done-ov.wip,"#6e7681"]].map(([l,v,c])=>(
+                <div key={l} style={{ display:"flex", alignItems:"center", gap:6 }}>
+                  <div style={{ width:8, height:8, borderRadius:"50%", background:c }} />
+                  <span style={{ fontSize:12, color:"#8b949e" }}>{l} <strong style={{ color:c }}>{v}</strong></span>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Subject cards */}
+          <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fill,minmax(260px,1fr))", gap:14, marginBottom:20 }}>
+            {Object.entries(SUBJECTS).map(([sk, sub]) => {
+              const s = getStats(sk);
+              return (
+                <div key={sk} className="hover-lift" onClick={()=>{setTab("topics");setActiveSub(sk);}}
+                  style={{ background:"#0d1117", border:`1px solid #21262d`, borderRadius:16, padding:"18px 20px",
+                    cursor:"pointer", borderTop:`3px solid ${sub.color}`, position:"relative", overflow:"hidden" }}>
+                  <div style={{ position:"absolute", top:0, right:0, width:80, height:80, borderRadius:"50%", background:sub.glow, transform:"translate(20px,-20px)" }} />
+                  <div style={{ display:"flex", justifyContent:"space-between", alignItems:"flex-start" }}>
+                    <div>
+                      <div style={{ fontSize:10, color:sub.color, fontWeight:700, letterSpacing:2, textTransform:"uppercase", marginBottom:6 }}>{sub.icon}  {sub.label}</div>
+                      <div style={{ fontFamily:"'Outfit',sans-serif", fontSize:28, fontWeight:800, color:sub.color, lineHeight:1 }}>{s.pct}<span style={{ fontSize:14, fontWeight:600 }}>%</span></div>
+                      <div style={{ fontSize:12, color:"#6e7681", marginTop:4 }}>{s.done} of {s.total} topics</div>
+                      {s.rev>0 && <div style={{ fontSize:11, color:"#f43f5e", marginTop:3 }}>⚠ {s.rev} need revision</div>}
+                    </div>
+                    <SubjectRing pct={s.pct} color={sub.color} size={70} />
+                  </div>
+                  <div style={{ background:"#21262d", borderRadius:99, height:4, marginTop:14, overflow:"hidden" }}>
+                    <div style={{ height:"100%", borderRadius:99, background:sub.color, width:`${s.pct}%`, transition:"width 1s ease" }} />
+                  </div>
+                  <div style={{ display:"flex", gap:8, marginTop:10 }}>
+                    {s.wip>0 && <span style={{ fontSize:10, background:`${sub.color}22`, color:sub.color, padding:"2px 8px", borderRadius:99, fontWeight:600 }}>▶ {s.wip} active</span>}
+                    {s.rev>0 && <span style={{ fontSize:10, background:"#f43f5e22", color:"#f43f5e", padding:"2px 8px", borderRadius:99, fontWeight:600 }}>! {s.rev} revise</span>}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Quick status guide */}
+          <div style={{ background:"#0d1117", border:"1px solid #21262d", borderRadius:14, padding:"14px 20px" }}>
+            <div style={{ fontSize:11, color:"#6e7681", marginBottom:10, fontWeight:600, letterSpacing:1, textTransform:"uppercase" }}>Status Guide</div>
+            <div style={{ display:"flex", gap:16, flexWrap:"wrap" }}>
+              {Object.entries(STATUS_META).map(([k,s])=>(
+                <div key={k} style={{ display:"flex", alignItems:"center", gap:8 }}>
+                  <div style={{ width:26, height:26, borderRadius:8, background:s.bg, border:`1.5px solid ${s.color}`, display:"flex", alignItems:"center", justifyContent:"center", fontSize:12, fontWeight:700, color:s.color }}>{s.label}</div>
+                  <span style={{ fontSize:12, color:"#8b949e" }}>{s.tip}</span>
+                </div>
+              ))}
+              <div style={{ fontSize:12, color:"#6e7681", alignSelf:"center" }}>← tap any button to cycle status · see the Modules tab for exercise-level tracking</div>
+            </div>
+          </div>
+        </>}
+
+        {/* ══════════════ TOPICS (unchanged) ══════════════ */}
+        {tab === "topics" && <>
+          {/* Subject pills */}
+          <div style={{ display:"flex", gap:8, marginBottom:20, flexWrap:"wrap" }}>
+            {Object.entries(SUBJECTS).map(([sk,sub])=>{
+              const s = getStats(sk);
+              const active = activeSub===sk;
+              return (
+                <div key={sk} className="sub-pill" onClick={()=>setActiveSub(sk)}
+                  style={{ padding:"7px 14px", borderRadius:10, background:active?sub.color:"#0d1117",
+                    color:active?"#fff":"#8b949e", fontSize:13, fontWeight:600,
+                    border:`1.5px solid ${active?sub.color:"#30363d"}` }}>
+                  {sub.icon} {sub.label} <span style={{ opacity:0.7, fontSize:11 }}>({s.pct}%)</span>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Sections */}
+          {Object.entries(SUBJECTS[activeSub].sections).map(([section, topics]) => {
+            const colKey = `${activeSub}_${section}`;
+            const open = collapsed[colKey] !== true;
+            const sub = SUBJECTS[activeSub];
+            const doneCnt = topics.filter(t => progress[activeSub][t]==="completed").length;
+            const allDone = doneCnt === topics.length;
+
+            return (
+              <div key={section} style={{ background:"#0d1117", border:"1px solid #21262d", borderRadius:14, marginBottom:10, overflow:"hidden" }}>
+                {/* Section header */}
+                <div onClick={()=>setCollapsed(p=>({...p,[colKey]:open}))}
+                  style={{ display:"flex", justifyContent:"space-between", alignItems:"center", padding:"14px 18px", cursor:"pointer",
+                    borderBottom:open?"1px solid #21262d":"none", background:"#0d1117" }}>
+                  <div style={{ display:"flex", alignItems:"center", gap:10 }}>
+                    <div style={{ width:3, height:18, borderRadius:2, background:allDone?"#10b981":sub.color }} />
+                    <span style={{ fontWeight:600, fontSize:14, color:allDone?"#10b981":"#e6edf3" }}>{section}</span>
+                  </div>
+                  <div style={{ display:"flex", alignItems:"center", gap:12 }}>
+                    <div style={{ background:"#21262d", borderRadius:99, height:5, width:80, overflow:"hidden" }}>
+                      <div style={{ height:"100%", borderRadius:99, background:allDone?"#10b981":sub.color, width:`${doneCnt/topics.length*100}%` }} />
+                    </div>
+                    <span style={{ fontSize:12, color:allDone?"#10b981":"#6e7681", fontWeight:600, minWidth:28 }}>{doneCnt}/{topics.length}</span>
+                    <span style={{ color:"#6e7681", fontSize:11 }}>{open?"▲":"▼"}</span>
+                  </div>
+                </div>
+
+                {open && topics.map((topic,i) => {
+                  const status = progress[activeSub][topic];
+                  const sm = STATUS_META[status];
+                  return (
+                    <div key={topic} className="topic-row" style={{ display:"flex", alignItems:"center", gap:12, padding:"11px 18px",
+                      borderBottom:i<topics.length-1?"1px solid #0d1117":"none", background:"#0d1117",
+                      transition:"background 0.12s" }}>
+                      {/* Status chip - click to cycle */}
+                      <div className="status-chip" onClick={()=>cycleStatus(activeSub,topic)} title={`${sm.tip} — click to change`}
+                        style={{ width:30, height:30, borderRadius:9, background:sm.bg, border:`1.5px solid ${sm.color}`,
+                          display:"flex", alignItems:"center", justifyContent:"center", fontSize:13, fontWeight:700, color:sm.color, flexShrink:0 }}>
+                        {sm.label}
+                      </div>
+
+                      {/* Topic name */}
+                      <span style={{ flex:1, fontSize:13, fontWeight:400,
+                        color:status==="completed"?"#6e7681":"#e6edf3",
+                        textDecoration:status==="completed"?"line-through":"none" }}>
+                        {topic}
+                      </span>
+
+                      {/* Status label */}
+                      <span style={{ fontSize:11, color:sm.color, fontWeight:600, minWidth:80, textAlign:"right", opacity:0.8 }}>{sm.tip}</span>
+                    </div>
+                  );
+                })}
+              </div>
+            );
+          })}
+        </>}
+
+        {/* ══════════════ MODULES (new tab) ══════════════ */}
+        {tab === "modules" && <>
+          <div style={{ marginBottom: 16 }}>
+            <div style={{ fontFamily:"'Outfit',sans-serif", fontSize:20, fontWeight:800 }}>Module Tracker</div>
+            <div style={{ fontSize:12, color:"#6e7681", marginTop:2 }}>Intext Qs (5 checks) · Ex 1–4 · PYQs — per chapter</div>
+          </div>
+
+          {/* Subject pills (independent of Topics tab) */}
+          <div style={{ display:"flex", gap:8, marginBottom:20, flexWrap:"wrap" }}>
+            {Object.entries(SUBJECTS).map(([sk,sub])=>{
+              const ms = getModuleStats(sk);
+              const active = moduleSub===sk;
+              return (
+                <div key={sk} className="sub-pill" onClick={()=>setModuleSub(sk)}
+                  style={{ padding:"7px 14px", borderRadius:10, background:active?sub.color:"#0d1117",
+                    color:active?"#fff":"#8b949e", fontSize:13, fontWeight:600,
+                    border:`1.5px solid ${active?sub.color:"#30363d"}` }}>
+                  {sub.icon} {sub.label} <span style={{ opacity:0.7, fontSize:11 }}>({ms.pct}%)</span>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Sections */}
+          {Object.entries(SUBJECTS[moduleSub].sections).map(([section, topics]) => {
+            const colKey = `${moduleSub}_${section}`;
+            const open = moduleCollapsed[colKey] !== true;
+            const sub = SUBJECTS[moduleSub];
+
+            let sectionDone = 0, sectionTotal = 0;
+            topics.forEach(t => { const u = moduleUnits(modules[moduleSub][t]); sectionDone += u.done; sectionTotal += u.total; });
+            const sectionPct = Math.round(sectionDone / sectionTotal * 100);
+
+            return (
+              <div key={section} style={{ background:"#0d1117", border:"1px solid #21262d", borderRadius:14, marginBottom:10, overflow:"hidden" }}>
+                <div onClick={()=>setModuleCollapsed(p=>({...p,[colKey]:open}))}
+                  style={{ display:"flex", justifyContent:"space-between", alignItems:"center", padding:"14px 18px", cursor:"pointer",
+                    borderBottom:open?"1px solid #21262d":"none", background:"#0d1117" }}>
+                  <div style={{ display:"flex", alignItems:"center", gap:10 }}>
+                    <div style={{ width:3, height:18, borderRadius:2, background:sectionPct===100?"#10b981":sub.color }} />
+                    <span style={{ fontWeight:600, fontSize:14, color:sectionPct===100?"#10b981":"#e6edf3" }}>{section}</span>
+                  </div>
+                  <div style={{ display:"flex", alignItems:"center", gap:12 }}>
+                    <div style={{ background:"#21262d", borderRadius:99, height:5, width:80, overflow:"hidden" }}>
+                      <div style={{ height:"100%", borderRadius:99, background:sectionPct===100?"#10b981":sub.color, width:`${sectionPct}%` }} />
+                    </div>
+                    <span style={{ fontSize:12, color:sectionPct===100?"#10b981":"#6e7681", fontWeight:600, minWidth:34 }}>{sectionPct}%</span>
+                    <span style={{ color:"#6e7681", fontSize:11 }}>{open?"▲":"▼"}</span>
+                  </div>
+                </div>
+
+                {open && topics.map((topic,i) => {
+                  const topicKey = `${moduleSub}__${topic}`;
+                  const isExpanded = !!expandedTopics[topicKey];
+                  const mod = modules[moduleSub][topic];
+                  const { done: modDone, total: modTotal } = moduleUnits(mod);
+                  const modPct = Math.round(modDone / modTotal * 100);
+                  const intextChecked = mod.intext.filter(Boolean).length;
+
+                  return (
+                    <div key={topic} style={{ borderBottom:i<topics.length-1?"1px solid #0d1117":"none" }}>
+                      <div className="topic-row" onClick={()=>toggleExpanded(moduleSub,topic)}
+                        style={{ display:"flex", alignItems:"center", gap:12, padding:"11px 18px", cursor:"pointer",
+                          background:"#0d1117", transition:"background 0.12s" }}>
+                        <span style={{ flex:1, fontSize:13, color:"#e6edf3" }}>{topic}</span>
+                        <div style={{ background:"#21262d", borderRadius:99, height:5, width:70, overflow:"hidden" }}>
+                          <div style={{ height:"100%", borderRadius:99, background:modPct===100?"#10b981":sub.color, width:`${modPct}%`, transition:"width 0.6s ease" }} />
+                        </div>
+                        <span style={{ fontSize:11, color:modPct===100?"#10b981":sub.color, fontWeight:700, minWidth:34, textAlign:"right" }}>{modPct}%</span>
+                        <span className="expand-arrow" style={{ color:"#6e7681", fontSize:11, transform:isExpanded?"rotate(180deg)":"rotate(0deg)", flexShrink:0 }}>▾</span>
+                      </div>
+
+                      {isExpanded && (
+                        <div style={{ background:"#0a0e14", padding:"14px 18px 18px", borderTop:"1px solid #161b22" }}>
+                          <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fit,minmax(150px,1fr))", gap:10 }}>
+                            {/* Intext block with 5 tick boxes */}
+                            <div className="module-card" style={{ background:"#0d1117", border:`1px solid ${intextChecked===INTEXT_COUNT?sub.color:"#21262d"}`, borderRadius:10, padding:"10px 12px" }}>
+                              <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:8 }}>
+                                <span style={{ fontSize:12, fontWeight:600, color: intextChecked===INTEXT_COUNT?sub.color:"#e6edf3" }}>Intext Qs</span>
+                                <span style={{ fontSize:10, color:"#6e7681" }}>{intextChecked}/{INTEXT_COUNT}</span>
+                              </div>
+                              <div style={{ display:"flex", gap:6 }}>
+                                {mod.intext.map((checked, idx) => (
+                                  <div key={idx} className="intext-dot" onClick={(e)=>{e.stopPropagation();toggleIntext(moduleSub,topic,idx);}}
+                                    title={`Intext Q${idx+1}${checked?" — done":""}`}
+                                    style={{ width:24, height:24, borderRadius:7, flexShrink:0,
+                                      background: checked ? sub.color : "#161b22",
+                                      border:`1.5px solid ${checked ? sub.color : "#30363d"}`,
+                                      display:"flex", alignItems:"center", justifyContent:"center",
+                                      fontSize:10, fontWeight:700, color: checked ? "#0a0e14" : "#6e7681" }}>
+                                    {checked ? "✓" : idx+1}
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
+
+                            {/* Ex1–Ex4 + PYQ blocks */}
+                            {MODULE_PARTS.map(part => {
+                              const checked = mod[part.key];
+                              return (
+                                <div key={part.key} className="module-card module-toggle" onClick={(e)=>{e.stopPropagation();toggleModulePart(moduleSub,topic,part.key);}}
+                                  style={{ background:"#0d1117", border:`1px solid ${checked?sub.color:"#21262d"}`, borderRadius:10, padding:"10px 12px",
+                                    display:"flex", flexDirection:"column", justifyContent:"space-between", minHeight:60 }}>
+                                  <span style={{ fontSize:12, fontWeight:600, color: checked?sub.color:"#e6edf3" }}>{part.label}</span>
+                                  <div style={{ display:"flex", alignItems:"center", gap:6, marginTop:8 }}>
+                                    <div style={{ width:20, height:20, borderRadius:6, background: checked?sub.color:"#161b22",
+                                      border:`1.5px solid ${checked?sub.color:"#30363d"}`, display:"flex", alignItems:"center", justifyContent:"center",
+                                      fontSize:11, fontWeight:700, color: checked?"#0a0e14":"transparent" }}>✓</div>
+                                    <span style={{ fontSize:10, color: checked?sub.color:"#6e7681", fontWeight:600 }}>{checked?"Done":"Pending"}</span>
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            );
+          })}
+        </>}
+
+        {/* ══════════════ MOCK TESTS ══════════════ */}
+        {tab === "mocks" && <>
+          <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:16, flexWrap:"wrap", gap:10 }}>
+            <div>
+              <div style={{ fontFamily:"'Outfit',sans-serif", fontSize:20, fontWeight:800 }}>Mock Test Log</div>
+              <div style={{ fontSize:12, color:"#6e7681", marginTop:2 }}>JEE Mains: Physics 100 + Chemistry 100 + Math 100 = 300</div>
+            </div>
+            <button onClick={()=>setAddingMock(true)}
+              style={{ background:"linear-gradient(135deg,#3b82f6,#8b5cf6)", color:"#fff", borderRadius:10, padding:"9px 18px", fontSize:13, fontWeight:700 }}>
+              + Log Test
+            </button>
+          </div>
+
+          {/* Summary row */}
+          {mocks.length>0 && (
+            <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fill,minmax(140px,1fr))", gap:10, marginBottom:18 }}>
+              {[
+                { label:"Tests Taken", val:mocks.length, c:"#60a5fa" },
+                { label:"Best Score", val:bestScore, c:"#10b981" },
+                { label:"Average", val:avgScore, c:"#f59e0b" },
+                { label:"Latest", val:mocks[mocks.length-1]?.total, c:"#a78bfa" },
+              ].map(s=>(
+                <div key={s.label} style={{ background:"#0d1117", border:"1px solid #21262d", borderRadius:12, padding:"12px 16px", textAlign:"center" }}>
+                  <div style={{ fontFamily:"'Outfit',sans-serif", fontSize:26, fontWeight:800, color:s.c }}>{s.val??"-"}</div>
+                  <div style={{ fontSize:10, color:"#6e7681", marginTop:2 }}>{s.label}</div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {/* Add form */}
+          {addingMock && (
+            <div style={{ background:"#0d1117", border:"2px solid #3b82f6", borderRadius:16, padding:20, marginBottom:16 }}>
+              <div style={{ fontSize:12, color:"#60a5fa", fontWeight:700, letterSpacing:1, textTransform:"uppercase", marginBottom:14 }}>New Mock Test</div>
+              <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:12 }}>
+                {[
+                  { key:"date", label:"Date", type:"date" },
+                  { key:"total", label:"Total Score (/300)", type:"number", placeholder:"e.g. 195" },
+                  { key:"math", label:"Math (/100)", type:"number", placeholder:"e.g. 70" },
+                  { key:"physics", label:"Physics (/100)", type:"number", placeholder:"e.g. 65" },
+                  { key:"chem", label:"Chemistry (/100)", type:"number", placeholder:"e.g. 60" },
+                ].map(f=>(
+                  <div key={f.key}>
+                    <div style={{ fontSize:11, color:"#6e7681", marginBottom:5 }}>{f.label}</div>
+                    <input type={f.type} value={mockForm[f.key]} placeholder={f.placeholder}
+                      onChange={e=>setMockForm(p=>({...p,[f.key]:e.target.value}))} style={inputStyle} />
+                  </div>
+                ))}
+                <div style={{ gridColumn:"1/-1" }}>
+                  <div style={{ fontSize:11, color:"#6e7681", marginBottom:5 }}>Observations</div>
+                  <textarea value={mockForm.note} rows={2} placeholder="What went wrong? What to revise?"
+                    onChange={e=>setMockForm(p=>({...p,note:e.target.value}))}
+                    style={{ ...inputStyle, resize:"vertical" }} />
+                </div>
+              </div>
+              <div style={{ display:"flex", gap:8, marginTop:14 }}>
+                <button onClick={addMock} style={{ background:"#3b82f6", color:"#fff", borderRadius:9, padding:"9px 22px", fontSize:13, fontWeight:700 }}>Save</button>
+                <button onClick={()=>setAddingMock(false)} style={{ background:"#161b22", color:"#8b949e", borderRadius:9, padding:"9px 22px", fontSize:13, border:"1px solid #30363d" }}>Cancel</button>
+              </div>
+            </div>
+          )}
+
+          {/* Empty state */}
+          {mocks.length===0 && !addingMock && (
+            <div style={{ textAlign:"center", padding:"60px 20px", color:"#6e7681" }}>
+              <div style={{ fontSize:48, marginBottom:12 }}>📊</div>
+              <div style={{ fontSize:15, fontWeight:600, marginBottom:6, color:"#8b949e" }}>No tests logged yet</div>
+              <div style={{ fontSize:13 }}>Log your first mock to start tracking improvement</div>
+            </div>
+          )}
+
+          {/* Test cards */}
+          {[...mocks].reverse().map((m,i)=>{
+            const pct = Math.round(+m.total/300*100);
+            const scoreC = pct>=70?"#10b981":pct>=50?"#f59e0b":"#f43f5e";
+            const grade = pct>=80?"A":pct>=65?"B":pct>=50?"C":"D";
+            return (
+              <div key={m.id} style={{ background:"#0d1117", border:"1px solid #21262d", borderRadius:16, padding:"18px 20px", marginBottom:10 }}>
+                <div style={{ display:"flex", justifyContent:"space-between", alignItems:"flex-start", flexWrap:"wrap", gap:10 }}>
+                  <div style={{ flex:1, minWidth:200 }}>
+                    <div style={{ fontSize:12, color:"#6e7681", marginBottom:8 }}>
+                      {m.date ? new Date(m.date+"T00:00:00").toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric"}) : "No date"} &nbsp;·&nbsp; Test #{mocks.length-i}
+                    </div>
+                    <div style={{ display:"flex", gap:16, flexWrap:"wrap", marginBottom:10 }}>
+                      {[["MATH",m.math,SUBJECTS.math.color],["PHY",m.physics,SUBJECTS.physics.color],["CHEM",m.chem,SUBJECTS.organic.color]].map(([l,v,c])=>v&&(
+                        <div key={l} style={{ textAlign:"center" }}>
+                          <div style={{ fontFamily:"'Outfit',sans-serif", fontSize:22, fontWeight:800, color:c }}>{v}</div>
+                          <div style={{ fontSize:10, color:"#6e7681" }}>{l}</div>
+                        </div>
+                      ))}
+                    </div>
+                    {m.note && <div style={{ fontSize:12, color:"#8b949e", fontStyle:"italic", background:"#161b22", borderRadius:8, padding:"8px 12px" }}>"{m.note}"</div>}
+                  </div>
+                  <div style={{ display:"flex", flexDirection:"column", alignItems:"flex-end", gap:8 }}>
+                    <div style={{ fontFamily:"'Outfit',sans-serif", fontSize:38, fontWeight:800, color:scoreC, lineHeight:1 }}>
+                      {m.total}<span style={{ fontSize:14, color:"#6e7681", fontWeight:400 }}>/300</span>
+                    </div>
+                    <div style={{ display:"flex", gap:8, alignItems:"center" }}>
+                      <span style={{ fontFamily:"'Outfit',sans-serif", fontWeight:800, fontSize:18, color:scoreC }}>{grade}</span>
+                      <span style={{ fontSize:13, background:`${scoreC}22`, color:scoreC, padding:"2px 10px", borderRadius:99, fontWeight:600 }}>{pct}%</span>
+                    </div>
+                    <button onClick={()=>setMocks(p=>p.filter(x=>x.id!==m.id))}
+                      style={{ background:"transparent", color:"#6e7681", border:"1px solid #30363d", borderRadius:6, padding:"3px 10px", fontSize:11 }}>
+                      Delete
+                    </button>
+                  </div>
+                </div>
+                {/* Score bar */}
+                <div style={{ background:"#21262d", borderRadius:99, height:5, marginTop:14, overflow:"hidden" }}>
+                  <div className="mock-bar" style={{ height:"100%", borderRadius:99, background:scoreC, width:`${pct}%` }} />
+                </div>
+                {/* Subject bars */}
+                {(m.math||m.physics||m.chem) && (
+                  <div style={{ display:"flex", gap:8, marginTop:10 }}>
+                    {[["M",m.math,SUBJECTS.math.color],["P",m.physics,SUBJECTS.physics.color],["C",m.chem,SUBJECTS.organic.color]].map(([l,v,c])=>v&&(
+                      <div key={l} style={{ flex:1, textAlign:"center" }}>
+                        <div style={{ fontSize:10, color:"#6e7681", marginBottom:3 }}>{l}: {v}</div>
+                        <div style={{ background:"#21262d", borderRadius:99, height:4, overflow:"hidden" }}>
+                          <div style={{ height:"100%", borderRadius:99, background:c, width:`${+v}%` }} />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </>}
+      </main>
+    </div>
+  );
+}
+
+
+const root = ReactDOM.createRoot(document.getElementById('root'));
+root.render(<JEETracker />);
+</script>
+<script>
+      if ("serviceWorker" in navigator) {
+        window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js"));
+      }
+    </script>
+</body>
+</html>
